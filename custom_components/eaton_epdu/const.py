@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from enum import StrEnum
 
 from homeassistant.const import Platform
@@ -33,6 +34,8 @@ ATTR_UPDATE_INTERVAL = "update_interval"
 ATTR_ACCURATE_POWER = "accurate_power"
 
 UPDATE_INTERVAL_DEFAULT = 60
+UPDATE_INTERVAL_MIN = 5
+UPDATE_INTERVAL_MAX = timedelta.max // timedelta(seconds=1)
 
 
 class SnmpVersion(StrEnum):

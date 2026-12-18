@@ -12,7 +12,6 @@ from pysnmp.error import PySnmpError
 
 from .api import SnmpApi
 from .const import (
-    ATTR_UPDATE_INTERVAL,
     DOMAIN,
     SNMP_OID_INPUTS_CURRENT,
     SNMP_OID_INPUTS_FEED_NAME,
@@ -35,8 +34,8 @@ from .const import (
     SNMP_OID_UNITS_PART_NUMBER,
     SNMP_OID_UNITS_PRODUCT_NAME,
     SNMP_OID_UNITS_SERIAL_NUMBER,
-    UPDATE_INTERVAL_DEFAULT,
 )
+from .settings import update_interval
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -51,9 +50,7 @@ class SnmpCoordinator(DataUpdateCoordinator):
             _LOGGER,
             name=DOMAIN,
             config_entry=entry,
-            update_interval=timedelta(
-                seconds=entry.data.get(ATTR_UPDATE_INTERVAL, UPDATE_INTERVAL_DEFAULT)
-            ),
+            update_interval=timedelta(seconds=update_interval(entry.data)),
         )
         self._api = api
         self.unit_identifiers: dict[str, str] = {}

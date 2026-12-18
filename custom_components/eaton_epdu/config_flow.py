@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import UnitOfTime
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -32,7 +38,8 @@ from .const import (
     ATTR_VERSION_WRITE,
     DOMAIN,
     SNMP_PORT_DEFAULT,
-    UPDATE_INTERVAL_DEFAULT,
+    UPDATE_INTERVAL_MAX,
+    UPDATE_INTERVAL_MIN,
     AuthProtocol,
     PrivProtocol,
     SnmpVersion,
@@ -44,7 +51,30 @@ from .settings import (
     CredentialFields,
     connection_data,
     entry_options,
+    update_interval,
     v3_errors,
+)
+
+
+class _UpdateIntervalSelector(NumberSelector):
+    """Require whole seconds even when the number box accepts typed decimals."""
+
+    def __call__(self, data: Any) -> int:
+        """Validate the interval without rounding or truncating the input."""
+        seconds = super().__call__(data)
+        if not seconds.is_integer():
+            raise vol.Invalid("Enter a whole number of seconds")
+        return int(seconds)
+
+
+_UPDATE_INTERVAL_SELECTOR = _UpdateIntervalSelector(
+    NumberSelectorConfig(
+        min=UPDATE_INTERVAL_MIN,
+        max=UPDATE_INTERVAL_MAX,
+        step=1,
+        mode=NumberSelectorMode.BOX,
+        unit_of_measurement=UnitOfTime.SECONDS,
+    )
 )
 
 
@@ -58,9 +88,8 @@ def get_host_schema_config(data: ConfigType) -> Schema:
                 ATTR_PORT, default=data.get(ATTR_PORT, SNMP_PORT_DEFAULT)
             ): cv.port,
             vol.Required(
-                ATTR_UPDATE_INTERVAL,
-                default=data.get(ATTR_UPDATE_INTERVAL, UPDATE_INTERVAL_DEFAULT),
-            ): cv.positive_int,
+                ATTR_UPDATE_INTERVAL, default=update_interval(data)
+            ): _UPDATE_INTERVAL_SELECTOR,
             vol.Required(
                 ATTR_ACCURATE_POWER, default=data.get(ATTR_ACCURATE_POWER, False)
             ): bool,
@@ -94,9 +123,8 @@ def get_host_schema_options(data: ConfigType) -> Schema:
                 ATTR_PORT, default=data.get(ATTR_PORT, SNMP_PORT_DEFAULT)
             ): cv.port,
             vol.Required(
-                ATTR_UPDATE_INTERVAL,
-                default=data.get(ATTR_UPDATE_INTERVAL, UPDATE_INTERVAL_DEFAULT),
-            ): cv.positive_int,
+                ATTR_UPDATE_INTERVAL, default=update_interval(data)
+            ): _UPDATE_INTERVAL_SELECTOR,
             vol.Required(
                 ATTR_ACCURATE_POWER, default=data.get(ATTR_ACCURATE_POWER, False)
             ): bool,
