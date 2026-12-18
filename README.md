@@ -14,6 +14,15 @@ The easiest way to install this component is by clicking the badge below, which 
 
 You can also add the integration manually by copying `custom_components/eaton_epdu` into `<HASS config directory>/custom_components`
 
+## Polling interval
+
+Set **Update interval** when adding an ePDU or editing its options. Enter whole seconds
+(minimum 5, default 60). Each poll refreshes all units and outlets on the same connection.
+Shorter intervals increase SNMP traffic, especially on daisy chains.
+
+Existing intervals of 1 to 4 seconds are raised to 5 seconds. An old value of 0 resets
+to 60 seconds. To disable automatic polling, use the entry's system options in Home Assistant.
+
 ## Accurate power monitoring
 
 While the Eaton ePDU is capable of measuring power accurately, they made a huge messup and report power as an integer. This means the reporting will always be inaccurate by one watt which is especially annoying at lower power levels.

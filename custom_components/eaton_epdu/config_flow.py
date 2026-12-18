@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
-import voluptuous as vol
-from voluptuous.schema_builder import Schema
+from typing import Any
 
+import homeassistant.helpers.config_validation as cv
+import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.config_entries import ConfigEntry, OptionsFlowWithReload
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import UnitOfTime
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.exceptions import HomeAssistantError
-import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -20,34 +24,57 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 from homeassistant.helpers.typing import ConfigType
+from voluptuous.schema_builder import Schema
 
 from .const import (
     ATTR_ACCURATE_POWER,
-    ATTR_AUTH_KEY,
-    ATTR_AUTH_KEY_WRITE,
-    ATTR_AUTH_PROTOCOL,
-    ATTR_AUTH_PROTOCOL_WRITE,
     ATTR_COMMUNITY,
     ATTR_COMMUNITY_WRITE,
     ATTR_HOST,
     ATTR_NAME,
     ATTR_PORT,
-    ATTR_PRIV_KEY,
-    ATTR_PRIV_KEY_WRITE,
-    ATTR_PRIV_PROTOCOL,
-    ATTR_PRIV_PROTOCOL_WRITE,
     ATTR_UPDATE_INTERVAL,
-    ATTR_USERNAME,
-    ATTR_USERNAME_WRITE,
     ATTR_VERSION,
     ATTR_VERSION_WRITE,
     DOMAIN,
     SNMP_PORT_DEFAULT,
-    UPDATE_INTERVAL_DEFAULT,
+    UPDATE_INTERVAL_MAX,
+    UPDATE_INTERVAL_MIN,
     AuthProtocol,
     PrivProtocol,
     SnmpVersion,
     SnmpVersionWrite,
+)
+from .settings import (
+    READ,
+    WRITE,
+    CredentialFields,
+    connection_data,
+    entry_options,
+    update_interval,
+    v3_errors,
+)
+
+
+class _UpdateIntervalSelector(NumberSelector):
+    """Require whole seconds even when the number box accepts typed decimals."""
+
+    def __call__(self, data: Any) -> int:
+        """Validate the interval without rounding or truncating the input."""
+        seconds = super().__call__(data)
+        if not seconds.is_integer():
+            raise vol.Invalid("Enter a whole number of seconds")
+        return int(seconds)
+
+
+_UPDATE_INTERVAL_SELECTOR = _UpdateIntervalSelector(
+    NumberSelectorConfig(
+        min=UPDATE_INTERVAL_MIN,
+        max=UPDATE_INTERVAL_MAX,
+        step=1,
+        mode=NumberSelectorMode.BOX,
+        unit_of_measurement=UnitOfTime.SECONDS,
+    )
 )
 
 
@@ -61,9 +88,8 @@ def get_host_schema_config(data: ConfigType) -> Schema:
                 ATTR_PORT, default=data.get(ATTR_PORT, SNMP_PORT_DEFAULT)
             ): cv.port,
             vol.Required(
-                ATTR_UPDATE_INTERVAL,
-                default=data.get(ATTR_UPDATE_INTERVAL, UPDATE_INTERVAL_DEFAULT),
-            ): cv.positive_int,
+                ATTR_UPDATE_INTERVAL, default=update_interval(data)
+            ): _UPDATE_INTERVAL_SELECTOR,
             vol.Required(
                 ATTR_ACCURATE_POWER, default=data.get(ATTR_ACCURATE_POWER, False)
             ): bool,
@@ -97,9 +123,8 @@ def get_host_schema_options(data: ConfigType) -> Schema:
                 ATTR_PORT, default=data.get(ATTR_PORT, SNMP_PORT_DEFAULT)
             ): cv.port,
             vol.Required(
-                ATTR_UPDATE_INTERVAL,
-                default=data.get(ATTR_UPDATE_INTERVAL, UPDATE_INTERVAL_DEFAULT),
-            ): cv.positive_int,
+                ATTR_UPDATE_INTERVAL, default=update_interval(data)
+            ): _UPDATE_INTERVAL_SELECTOR,
             vol.Required(
                 ATTR_ACCURATE_POWER, default=data.get(ATTR_ACCURATE_POWER, False)
             ): bool,
@@ -144,49 +169,14 @@ def get_v1_schema_write(data: ConfigType) -> Schema:
     )
 
 
-def get_v3_schema(data: ConfigType) -> Schema:
+def get_v3_schema(data: ConfigType, fields: CredentialFields = READ) -> Schema:
     """Return the v3 schema."""
     return vol.Schema(
         {
-            vol.Required(ATTR_USERNAME, default=data.get(ATTR_USERNAME)): cv.string,
+            vol.Required(fields.username, default=data.get(fields.username)): cv.string,
             vol.Required(
-                ATTR_AUTH_PROTOCOL,
-                default=data.get(ATTR_AUTH_PROTOCOL) or AuthProtocol.NO_AUTH,
-            ): SelectSelector(
-                SelectSelectorConfig(
-                    options=[e.value for e in AuthProtocol],
-                    mode=SelectSelectorMode.DROPDOWN,
-                )
-            ),
-            vol.Optional(ATTR_AUTH_KEY, default=data.get(ATTR_AUTH_KEY)): TextSelector(
-                TextSelectorConfig(type=TextSelectorType.PASSWORD)
-            ),
-            vol.Required(
-                ATTR_PRIV_PROTOCOL,
-                default=data.get(ATTR_PRIV_PROTOCOL) or PrivProtocol.NO_PRIV,
-            ): SelectSelector(
-                SelectSelectorConfig(
-                    options=[e.value for e in PrivProtocol],
-                    mode=SelectSelectorMode.DROPDOWN,
-                )
-            ),
-            vol.Optional(ATTR_PRIV_KEY, default=data.get(ATTR_PRIV_KEY)): TextSelector(
-                TextSelectorConfig(type=TextSelectorType.PASSWORD)
-            ),
-        }
-    )
-
-
-def get_v3_schema_write(data: ConfigType) -> Schema:
-    """Return the v3 schema."""
-    return vol.Schema(
-        {
-            vol.Required(
-                ATTR_USERNAME_WRITE, default=data.get(ATTR_USERNAME_WRITE)
-            ): cv.string,
-            vol.Required(
-                ATTR_AUTH_PROTOCOL_WRITE,
-                default=data.get(ATTR_AUTH_PROTOCOL_WRITE) or AuthProtocol.NO_AUTH,
+                fields.auth_protocol,
+                default=data.get(fields.auth_protocol) or AuthProtocol.NO_AUTH,
             ): SelectSelector(
                 SelectSelectorConfig(
                     options=[e.value for e in AuthProtocol],
@@ -194,11 +184,11 @@ def get_v3_schema_write(data: ConfigType) -> Schema:
                 )
             ),
             vol.Optional(
-                ATTR_AUTH_KEY_WRITE, default=data.get(ATTR_AUTH_KEY_WRITE)
+                fields.auth_key, default=data.get(fields.auth_key) or ""
             ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
             vol.Required(
-                ATTR_PRIV_PROTOCOL_WRITE,
-                default=data.get(ATTR_PRIV_PROTOCOL_WRITE) or PrivProtocol.NO_PRIV,
+                fields.priv_protocol,
+                default=data.get(fields.priv_protocol) or PrivProtocol.NO_PRIV,
             ): SelectSelector(
                 SelectSelectorConfig(
                     options=[e.value for e in PrivProtocol],
@@ -206,7 +196,7 @@ def get_v3_schema_write(data: ConfigType) -> Schema:
                 )
             ),
             vol.Optional(
-                ATTR_PRIV_KEY_WRITE, default=data.get(ATTR_PRIV_KEY_WRITE)
+                fields.priv_key, default=data.get(fields.priv_key) or ""
             ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
         }
     )
@@ -228,7 +218,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_host(self, host_input: ConfigType | None = None) -> FlowResult:
         """Handle the host step."""
         if host_input is not None:
-            self.data = host_input
+            self.data = dict(host_input)
 
             if host_input[ATTR_VERSION] == SnmpVersion.V1:
                 return await self.async_step_v1()
@@ -255,7 +245,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if self.data.get(ATTR_VERSION_WRITE) == SnmpVersion.V3:
             return await self.async_step_v3_write()
 
-        return self.async_create_entry(title=self.data[ATTR_NAME], data=self.data)
+        return self.async_create_entry(
+            title=self.data[ATTR_NAME], data=connection_data(self.data)
+        )
 
     async def async_step_v1_write(
         self, v1_input: ConfigType | None = None
@@ -268,13 +260,18 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         self.data.update(v1_input)
 
-        return self.async_create_entry(title=self.data[ATTR_NAME], data=self.data)
+        return self.async_create_entry(
+            title=self.data[ATTR_NAME], data=connection_data(self.data)
+        )
 
     async def async_step_v3(self, v3_input: ConfigType | None = None) -> FlowResult:
         """Handle the v3 step."""
-        if v3_input is None:
+        errors = v3_errors(v3_input, READ) if v3_input is not None else {}
+        if v3_input is None or errors:
             return self.async_show_form(
-                step_id="v3", data_schema=get_v3_schema(self.data)
+                step_id="v3",
+                data_schema=get_v3_schema({**self.data, **(v3_input or {})}, READ),
+                errors=errors,
             )
 
         self.data.update(v3_input)
@@ -285,20 +282,27 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if self.data.get(ATTR_VERSION_WRITE) == SnmpVersion.V3:
             return await self.async_step_v3_write()
 
-        return self.async_create_entry(title=self.data[ATTR_NAME], data=self.data)
+        return self.async_create_entry(
+            title=self.data[ATTR_NAME], data=connection_data(self.data)
+        )
 
     async def async_step_v3_write(
         self, v3_input: ConfigType | None = None
     ) -> FlowResult:
         """Handle the v3 write step."""
-        if v3_input is None:
+        errors = v3_errors(v3_input, WRITE) if v3_input is not None else {}
+        if v3_input is None or errors:
             return self.async_show_form(
-                step_id="v3_write", data_schema=get_v3_schema_write(self.data)
+                step_id="v3_write",
+                data_schema=get_v3_schema({**self.data, **(v3_input or {})}, WRITE),
+                errors=errors,
             )
 
         self.data.update(v3_input)
 
-        return self.async_create_entry(title=self.data[ATTR_NAME], data=self.data)
+        return self.async_create_entry(
+            title=self.data[ATTR_NAME], data=connection_data(self.data)
+        )
 
     @staticmethod
     @callback
@@ -309,12 +313,12 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return OptionsFlow(config_entry)
 
 
-class OptionsFlow(OptionsFlowWithReload):
+class OptionsFlow(config_entries.OptionsFlow):
     """Handle a options flow for Eaton ePDU."""
 
     def __init__(self, entry: ConfigEntry) -> None:
         """Initialize Eaton ePDU options flow."""
-        self.data = dict(entry.data)
+        self.data = connection_data(entry.data)
 
     async def async_step_init(self, user_input: ConfigType | None = None) -> FlowResult:
         """Manage the options."""
@@ -324,15 +328,6 @@ class OptionsFlow(OptionsFlowWithReload):
         """Handle the host step."""
         if host_input is not None:
             self.data.update(host_input)
-
-            if host_input[ATTR_VERSION_WRITE] == "None":
-                self.data.pop(ATTR_VERSION_WRITE, None)
-                self.data.pop(ATTR_COMMUNITY_WRITE, None)
-                self.data.pop(ATTR_USERNAME_WRITE, None)
-                self.data.pop(ATTR_AUTH_KEY_WRITE, None)
-                self.data.pop(ATTR_AUTH_PROTOCOL_WRITE, None)
-                self.data.pop(ATTR_PRIV_KEY_WRITE, None)
-                self.data.pop(ATTR_PRIV_PROTOCOL_WRITE, None)
 
             if host_input[ATTR_VERSION] == SnmpVersion.V1:
                 return await self.async_step_v1()
@@ -359,9 +354,7 @@ class OptionsFlow(OptionsFlowWithReload):
         if self.data.get(ATTR_VERSION_WRITE) == SnmpVersion.V3:
             return await self.async_step_v3_write()
 
-        self.hass.config_entries.async_update_entry(self.config_entry, data=self.data)
-
-        return self.async_create_entry(title="", data=self.data)
+        return self._save_settings()
 
     async def async_step_v1_write(
         self, v1_input: ConfigType | None = None
@@ -374,15 +367,16 @@ class OptionsFlow(OptionsFlowWithReload):
 
         self.data.update(v1_input)
 
-        self.hass.config_entries.async_update_entry(self.config_entry, data=self.data)
-
-        return self.async_create_entry(title="", data=self.data)
+        return self._save_settings()
 
     async def async_step_v3(self, v3_input: ConfigType | None = None) -> FlowResult:
         """Handle the v3 step."""
-        if v3_input is None:
+        errors = v3_errors(v3_input, READ) if v3_input is not None else {}
+        if v3_input is None or errors:
             return self.async_show_form(
-                step_id="v3", data_schema=get_v3_schema(self.data)
+                step_id="v3",
+                data_schema=get_v3_schema({**self.data, **(v3_input or {})}, READ),
+                errors=errors,
             )
 
         self.data.update(v3_input)
@@ -393,24 +387,34 @@ class OptionsFlow(OptionsFlowWithReload):
         if self.data.get(ATTR_VERSION_WRITE) == SnmpVersion.V3:
             return await self.async_step_v3_write()
 
-        self.hass.config_entries.async_update_entry(self.config_entry, data=self.data)
-
-        return self.async_create_entry(title="", data=self.data)
+        return self._save_settings()
 
     async def async_step_v3_write(
         self, v3_input: ConfigType | None = None
     ) -> FlowResult:
         """Handle the v3 write step."""
-        if v3_input is None:
+        errors = v3_errors(v3_input, WRITE) if v3_input is not None else {}
+        if v3_input is None or errors:
             return self.async_show_form(
-                step_id="v3_write", data_schema=get_v3_schema_write(self.data)
+                step_id="v3_write",
+                data_schema=get_v3_schema({**self.data, **(v3_input or {})}, WRITE),
+                errors=errors,
             )
 
         self.data.update(v3_input)
 
-        self.hass.config_entries.async_update_entry(self.config_entry, data=self.data)
+        return self._save_settings()
 
-        return self.async_create_entry(title="", data=self.data)
+    @callback
+    def _save_settings(self) -> FlowResult:
+        """Save profiles only in entry data and reload on effective changes."""
+        entry = self.config_entry
+        data = connection_data(self.data)
+        changed = data != connection_data(entry.data)
+        self.hass.config_entries.async_update_entry(entry, data=data)
+        if changed:
+            self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        return self.async_create_entry(title="", data=entry_options(entry.options))
 
 
 class CannotConnect(HomeAssistantError):
