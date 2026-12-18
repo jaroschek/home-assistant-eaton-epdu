@@ -55,6 +55,7 @@ def coordinator(hass: HomeAssistant, entry: ConfigEntry) -> SnmpCoordinator:
     instance.hass = hass
     instance.config_entry = entry
     instance.last_update_success = True
+    instance.unit_identifiers = {"1": "serial"}
     instance.data = {
         SNMP_OID_UNITS_SERIAL_NUMBER.replace("unit", "1"): "serial",
         SNMP_OID_UNITS_DEVICE_NAME.replace("unit", "1"): "PDU",

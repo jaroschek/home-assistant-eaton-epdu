@@ -57,6 +57,7 @@ class SnmpCoordinator(DataUpdateCoordinator):
             ),
         )
         self._api = api
+        self.unit_identifiers: dict[str, str] = {}
 
     async def _update_data(self) -> dict:
         """Fetch the latest data from the source."""

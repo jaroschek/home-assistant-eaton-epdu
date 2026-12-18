@@ -11,6 +11,7 @@ from homeassistant.helpers.device_registry import DeviceEntry
 from .api import SnmpApi
 from .const import PLATFORMS
 from .coordinator import SnmpCoordinator
+from .identity import async_unit_identifiers
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -24,6 +25,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator = SnmpCoordinator(hass=hass, entry=entry, api=api)
     await coordinator.async_config_entry_first_refresh()
 
+    coordinator.unit_identifiers = async_unit_identifiers(hass, entry, coordinator)
     entry.runtime_data = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

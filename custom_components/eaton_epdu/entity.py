@@ -6,7 +6,6 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
-    ATTR_HOST,
     DOMAIN,
     MANUFACTURER,
     SNMP_OID_OUTLETS_DESIGNATOR,
@@ -76,21 +75,7 @@ class SnmpEntity(CoordinatorEntity[SnmpCoordinator]):
     @property
     def identifier(self) -> str:
         """Return the device identifier."""
-        return str(
-            self.get_unit_data(
-                SNMP_OID_UNITS_SERIAL_NUMBER,
-                self.get_unit_data(
-                    SNMP_OID_UNITS_DEVICE_NAME,
-                    self.get_unit_data(
-                        SNMP_OID_UNITS_PART_NUMBER,
-                        self.get_unit_data(
-                            SNMP_OID_UNITS_PRODUCT_NAME,
-                            f"{self.coordinator.config_entry.data[ATTR_HOST]}_{self._unit}",
-                        ),
-                    ),
-                ),
-            )
-        )
+        return self.coordinator.unit_identifiers[self._unit]
 
     @property
     def device_info(self) -> DeviceInfo:
