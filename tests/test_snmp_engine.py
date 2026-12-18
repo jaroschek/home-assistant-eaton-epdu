@@ -15,6 +15,7 @@ from custom_components import eaton_epdu as integration
 @pytest.mark.parametrize(
     "profile",
     [
+        {"version": "1", "community": "public"},
         {"version": "3", "username": "shared"},
         {"version_write": "3", "username_write": "shared"},
     ],
@@ -22,7 +23,7 @@ from custom_components import eaton_epdu as integration
 async def test_entry_engine_isolation(
     hass: HomeAssistant, entry: ConfigEntry, profile: dict
 ) -> None:
-    """A v3 read or write user must never replace a user on the HA engine."""
+    """Both community and user profiles must be independent of the HA engine."""
     shared = await async_get_snmp_engine(hass)
     hass.config_entries.async_update_entry(entry, data={**entry.data, **profile})
     engine = await integration._async_entry_engine(hass, entry)
@@ -38,10 +39,16 @@ async def test_entry_engine_isolation(
         assert await async_get_snmp_engine(hass) is shared
 
 
-async def test_v1_uses_shared_engine(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """An entry that only uses community credentials needs no private engine."""
-    shared = await async_get_snmp_engine(hass)
-    assert await integration._async_entry_engine(hass, entry) is shared
+async def test_reload_gets_fresh_engine(
+    hass: HomeAssistant, entry: ConfigEntry
+) -> None:
+    """An entry must not inherit cached credentials after a reload."""
+    first = await integration._async_entry_engine(hass, entry)
+    await entry._async_process_on_unload(hass)
+    second = await integration._async_entry_engine(hass, entry)
+    assert first is not second
+    assert first.cache is not second.cache
+    await entry._async_process_on_unload(hass)
 
 
 @pytest.mark.parametrize("unload", [True, False])

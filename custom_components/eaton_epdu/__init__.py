@@ -1,6 +1,5 @@
 """The Eaton ePDU integration."""
 
-from homeassistant.components.snmp.util import async_get_snmp_engine
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
@@ -11,7 +10,7 @@ from pysnmp.hlapi.v3arch.asyncio import SnmpEngine
 from pysnmp.smi.view import MibViewController
 
 from .api import SnmpApi
-from .const import ATTR_VERSION, ATTR_VERSION_WRITE, PLATFORMS, SnmpVersion
+from .const import PLATFORMS
 from .coordinator import SnmpCoordinator
 from .identity import async_unit_identifiers
 from .settings import connection_data, entry_options
@@ -27,13 +26,7 @@ def _create_snmp_engine() -> SnmpEngine:
 
 
 async def _async_entry_engine(hass: HomeAssistant, entry: ConfigEntry) -> SnmpEngine:
-    """Isolate SNMPv3 users, which PySNMP caches by name across targets."""
-    if SnmpVersion.V3 not in (
-        entry.data.get(ATTR_VERSION),
-        entry.data.get(ATTR_VERSION_WRITE),
-    ):
-        return await async_get_snmp_engine(hass)
-
+    """Give this entry its own security cache and transports for all SNMP versions."""
     engine = await hass.async_add_executor_job(_create_snmp_engine)
 
     @callback

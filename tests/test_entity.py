@@ -48,7 +48,7 @@ async def setup_chain(
             }
         )
     with (
-        patch.object(integration, "async_get_snmp_engine", AsyncMock()),
+        patch.object(integration, "_async_entry_engine", AsyncMock()),
         patch.object(integration.SnmpApi, "setup", AsyncMock()),
         patch.object(integration.SnmpApi, "get", AsyncMock(side_effect=replies)),
         patch.object(hass.config_entries, "async_forward_entry_setups", AsyncMock()),
