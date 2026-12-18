@@ -32,6 +32,7 @@ from .const import (
     ATTR_VERSION,
     ATTR_VERSION_WRITE,
     SNMP_PORT_DEFAULT,
+    SNMP_TEXT_OID_PREFIXES,
     AuthProtocol,
     PrivProtocol,
     SnmpVersion,
@@ -158,11 +159,12 @@ class SnmpApi:
                     f"Got SNMP error: {error_indication} {error_status} {error_index}"
                 )
 
-            return {
-                str(oid): value
-                for oid, raw_value in var_binds
-                if (value := self.cast(raw_value)) is not None
-            }
+            data = {}
+            for oid, raw_value in var_binds:
+                key = str(oid)
+                if (value := self.cast(raw_value, key)) is not None:
+                    data[key] = value
+            return data
 
         return {}
 
@@ -225,7 +227,7 @@ class SnmpApi:
                     ):
                         continue
                     finished = False
-                    if (value := self.cast(raw_value)) is not None:
+                    if (value := self.cast(raw_value, oid)) is not None:
                         items[oid] = value
 
                 if finished:
@@ -250,10 +252,12 @@ class SnmpApi:
         return await self.get_bulk(oids, int(data.get(count_oid, 0)), start_from)
 
     @staticmethod
-    def cast(value: Asn1Type) -> int | float | str | None:
+    def cast(value: Asn1Type, oid: str = "") -> int | float | str | None:
         """Cast an SNMP value, treating missing readings as unknown."""
         if isinstance(value, SNMP_EXCEPTION_TYPES):
             return None
+        if oid.startswith(SNMP_TEXT_OID_PREFIXES):
+            return str(value) or None
         try:
             return int(value)
         except ValueError, TypeError:

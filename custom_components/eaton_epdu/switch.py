@@ -59,7 +59,7 @@ class SnmpSwitchEntity(SnmpEntity, SwitchEntity):
         """Initialize a Eaton ePDU outlet switch."""
         super().__init__(coordinator, unit)
         self._value_oid = self._value_oid.replace("unit", unit).replace("index", index)
-        device_name = self.device_info["name"]
+        device_name = self.device_name
         outlet_label = self.get_outlet_label(index)
         self._attr_name = f"{device_name} {outlet_label} {self._name_suffix}"
         self._attr_unique_id = f"{DOMAIN}_{self.identifier}_{self._value_oid}"

@@ -12,8 +12,9 @@ from custom_components.eaton_epdu.const import (
     SNMP_OID_UNITS_SERIAL_NUMBER,
 )
 from custom_components.eaton_epdu.coordinator import SnmpCoordinator
-from homeassistant.config_entries import ConfigEntries, ConfigEntry
+from homeassistant.config_entries import ConfigEntries, ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 
 @pytest.fixture
@@ -21,9 +22,10 @@ async def hass(tmp_path: Path) -> AsyncGenerator[HomeAssistant]:
     """Provide Home Assistant without starting integrations or writing config."""
     instance = HomeAssistant(str(tmp_path))
     instance.config_entries = ConfigEntries(instance, {})
+    await instance.config_entries.async_initialize()
     with patch.object(instance.config_entries, "_async_schedule_save"):
         yield instance
-        await instance.async_stop()
+        await instance.async_stop(force=True)
 
 
 @pytest.fixture
@@ -35,6 +37,7 @@ def entry(hass: HomeAssistant) -> ConfigEntry:
         data={"host": "192.0.2.1", "version": "1", "community": "public"},
         options={},
         source="user",
+        state=ConfigEntryState.SETUP_IN_PROGRESS,
         version=1,
         minor_version=1,
         unique_id="test-device",
@@ -57,3 +60,12 @@ def coordinator(hass: HomeAssistant, entry: ConfigEntry) -> SnmpCoordinator:
         SNMP_OID_UNITS_DEVICE_NAME.replace("unit", "1"): "PDU",
     }
     return instance
+
+
+@pytest.fixture
+async def registries(hass: HomeAssistant) -> tuple[dr.DeviceRegistry, er.EntityRegistry]:
+    """Provide empty device and entity registries in an isolated instance."""
+    dr.async_setup(hass)
+    await dr.async_load(hass, load_empty=True)
+    await er.async_load(hass, load_empty=True)
+    return dr.async_get(hass), er.async_get(hass)
