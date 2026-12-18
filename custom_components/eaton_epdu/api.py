@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 import logging
+from typing import Any
 
 from pyasn1.type.base import Asn1Type
 from pysnmp.error import PySnmpError
@@ -13,29 +14,18 @@ from pysnmp.proto.rfc1902 import Integer, OctetString
 from pysnmp.proto.rfc1905 import EndOfMibView, NoSuchInstance, NoSuchObject
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.exceptions import ConfigEntryError
 
 from .const import (
-    ATTR_AUTH_KEY,
-    ATTR_AUTH_KEY_WRITE,
-    ATTR_AUTH_PROTOCOL,
-    ATTR_AUTH_PROTOCOL_WRITE,
-    ATTR_COMMUNITY,
-    ATTR_COMMUNITY_WRITE,
     ATTR_HOST,
     ATTR_PORT,
-    ATTR_PRIV_KEY,
-    ATTR_PRIV_KEY_WRITE,
-    ATTR_PRIV_PROTOCOL,
-    ATTR_PRIV_PROTOCOL_WRITE,
-    ATTR_USERNAME,
-    ATTR_USERNAME_WRITE,
-    ATTR_VERSION,
-    ATTR_VERSION_WRITE,
     SNMP_PORT_DEFAULT,
     AuthProtocol,
     PrivProtocol,
     SnmpVersion,
+    SnmpVersionWrite,
 )
+from .settings import READ, WRITE, CredentialFields, v3_errors
 
 AUTH_MAP = {
     AuthProtocol.NO_AUTH: hlapi.USM_AUTH_NONE,
@@ -70,53 +60,58 @@ class SnmpApi:
     _credentials_write: hlapi.CommunityData | hlapi.UsmUserData | None
     _target: hlapi.UdpTransportTarget | hlapi.Udp6TransportTarget
     _version: str
-    _version_write: str | None
 
     def __init__(self, snmp_engine: SnmpEngine) -> None:
         """Init the SnmpApi."""
         self._snmp_engine = snmp_engine
 
+    @staticmethod
+    def _profile(
+        data: Mapping[str, Any], fields: CredentialFields
+    ) -> hlapi.CommunityData | hlapi.UsmUserData:
+        """Build one profile without letting stale keys change its security level."""
+        version = data.get(fields.version)
+        if version == SnmpVersion.V1:
+            if not data.get(fields.community):
+                raise ConfigEntryError(
+                    "Missing SNMPv1 community. Check the integration options."
+                )
+            return hlapi.CommunityData(data[fields.community], mpModel=0)
+        if version != SnmpVersion.V3:
+            raise ConfigEntryError(
+                "Unsupported SNMP version. Check the integration options."
+            )
+        if v3_errors(data, fields):
+            access = "write" if fields == WRITE else "read"
+            raise ConfigEntryError(
+                f"Invalid SNMPv3 {access} credentials. Check the authentication "
+                "and privacy settings in the integration options."
+            )
+        auth = data.get(fields.auth_protocol, AuthProtocol.NO_AUTH)
+        privacy = data.get(fields.priv_protocol, PrivProtocol.NO_PRIV)
+        return hlapi.UsmUserData(
+            data[fields.username],
+            data.get(fields.auth_key) if auth != AuthProtocol.NO_AUTH else None,
+            data.get(fields.priv_key) if privacy != PrivProtocol.NO_PRIV else None,
+            AUTH_MAP[auth],
+            PRIV_MAP[privacy],
+        )
+
     async def setup(self, entry: ConfigEntry) -> None:
-        """Set up the SNMP transport and credentials."""
-        address = (entry.data[ATTR_HOST], entry.data.get(ATTR_PORT, SNMP_PORT_DEFAULT))
+        """Validate both credential sets before resolving the transport target."""
+        data = entry.data
+        self._credentials = self._profile(data, READ)
+        self._version = data[READ.version]
+        self._credentials_write = (
+            None
+            if data.get(WRITE.version) in (None, SnmpVersionWrite.NO_Version)
+            else self._profile(data, WRITE)
+        )
+        address = (data[ATTR_HOST], data.get(ATTR_PORT, SNMP_PORT_DEFAULT))
         try:
             self._target = await hlapi.UdpTransportTarget.create(address, timeout=10)
         except PySnmpError:
             self._target = await hlapi.Udp6TransportTarget.create(address, timeout=10)
-
-        self._version = entry.data[ATTR_VERSION]
-        if self._version == SnmpVersion.V1:
-            self._credentials = hlapi.CommunityData(
-                entry.data[ATTR_COMMUNITY], mpModel=0
-            )
-        elif self._version == SnmpVersion.V3:
-            self._credentials = hlapi.UsmUserData(
-                entry.data[ATTR_USERNAME],
-                entry.data.get(ATTR_AUTH_KEY) or None,
-                entry.data.get(ATTR_PRIV_KEY) or None,
-                AUTH_MAP[entry.data.get(ATTR_AUTH_PROTOCOL, AuthProtocol.NO_AUTH)],
-                PRIV_MAP[entry.data.get(ATTR_PRIV_PROTOCOL, PrivProtocol.NO_PRIV)],
-            )
-
-        self._version_write = entry.data.get(ATTR_VERSION_WRITE)
-        if self._version_write == SnmpVersion.V1:
-            self._credentials_write = hlapi.CommunityData(
-                entry.data[ATTR_COMMUNITY_WRITE], mpModel=0
-            )
-        elif self._version_write == SnmpVersion.V3:
-            self._credentials_write = hlapi.UsmUserData(
-                entry.data[ATTR_USERNAME_WRITE],
-                entry.data.get(ATTR_AUTH_KEY_WRITE) or None,
-                entry.data.get(ATTR_PRIV_KEY_WRITE) or None,
-                AUTH_MAP[
-                    entry.data.get(ATTR_AUTH_PROTOCOL_WRITE, AuthProtocol.NO_AUTH)
-                ],
-                PRIV_MAP[
-                    entry.data.get(ATTR_PRIV_PROTOCOL_WRITE, PrivProtocol.NO_PRIV)
-                ],
-            )
-        else:
-            self._credentials_write = None
 
     @staticmethod
     def construct_object_types(oids: Iterable[str]) -> list[hlapi.ObjectType]:

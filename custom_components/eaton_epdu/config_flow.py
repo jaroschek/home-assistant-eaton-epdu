@@ -23,21 +23,16 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import (
     ATTR_ACCURATE_POWER,
-    ATTR_AUTH_KEY,
     ATTR_AUTH_KEY_WRITE,
-    ATTR_AUTH_PROTOCOL,
     ATTR_AUTH_PROTOCOL_WRITE,
     ATTR_COMMUNITY,
     ATTR_COMMUNITY_WRITE,
     ATTR_HOST,
     ATTR_NAME,
     ATTR_PORT,
-    ATTR_PRIV_KEY,
     ATTR_PRIV_KEY_WRITE,
-    ATTR_PRIV_PROTOCOL,
     ATTR_PRIV_PROTOCOL_WRITE,
     ATTR_UPDATE_INTERVAL,
-    ATTR_USERNAME,
     ATTR_USERNAME_WRITE,
     ATTR_VERSION,
     ATTR_VERSION_WRITE,
@@ -49,6 +44,7 @@ from .const import (
     SnmpVersion,
     SnmpVersionWrite,
 )
+from .settings import READ, WRITE, CredentialFields, v3_errors
 
 
 def get_host_schema_config(data: ConfigType) -> Schema:
@@ -144,49 +140,14 @@ def get_v1_schema_write(data: ConfigType) -> Schema:
     )
 
 
-def get_v3_schema(data: ConfigType) -> Schema:
+def get_v3_schema(data: ConfigType, fields: CredentialFields = READ) -> Schema:
     """Return the v3 schema."""
     return vol.Schema(
         {
-            vol.Required(ATTR_USERNAME, default=data.get(ATTR_USERNAME)): cv.string,
+            vol.Required(fields.username, default=data.get(fields.username)): cv.string,
             vol.Required(
-                ATTR_AUTH_PROTOCOL,
-                default=data.get(ATTR_AUTH_PROTOCOL) or AuthProtocol.NO_AUTH,
-            ): SelectSelector(
-                SelectSelectorConfig(
-                    options=[e.value for e in AuthProtocol],
-                    mode=SelectSelectorMode.DROPDOWN,
-                )
-            ),
-            vol.Optional(ATTR_AUTH_KEY, default=data.get(ATTR_AUTH_KEY)): TextSelector(
-                TextSelectorConfig(type=TextSelectorType.PASSWORD)
-            ),
-            vol.Required(
-                ATTR_PRIV_PROTOCOL,
-                default=data.get(ATTR_PRIV_PROTOCOL) or PrivProtocol.NO_PRIV,
-            ): SelectSelector(
-                SelectSelectorConfig(
-                    options=[e.value for e in PrivProtocol],
-                    mode=SelectSelectorMode.DROPDOWN,
-                )
-            ),
-            vol.Optional(ATTR_PRIV_KEY, default=data.get(ATTR_PRIV_KEY)): TextSelector(
-                TextSelectorConfig(type=TextSelectorType.PASSWORD)
-            ),
-        }
-    )
-
-
-def get_v3_schema_write(data: ConfigType) -> Schema:
-    """Return the v3 schema."""
-    return vol.Schema(
-        {
-            vol.Required(
-                ATTR_USERNAME_WRITE, default=data.get(ATTR_USERNAME_WRITE)
-            ): cv.string,
-            vol.Required(
-                ATTR_AUTH_PROTOCOL_WRITE,
-                default=data.get(ATTR_AUTH_PROTOCOL_WRITE) or AuthProtocol.NO_AUTH,
+                fields.auth_protocol,
+                default=data.get(fields.auth_protocol) or AuthProtocol.NO_AUTH,
             ): SelectSelector(
                 SelectSelectorConfig(
                     options=[e.value for e in AuthProtocol],
@@ -194,11 +155,11 @@ def get_v3_schema_write(data: ConfigType) -> Schema:
                 )
             ),
             vol.Optional(
-                ATTR_AUTH_KEY_WRITE, default=data.get(ATTR_AUTH_KEY_WRITE)
+                fields.auth_key, default=data.get(fields.auth_key) or ""
             ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
             vol.Required(
-                ATTR_PRIV_PROTOCOL_WRITE,
-                default=data.get(ATTR_PRIV_PROTOCOL_WRITE) or PrivProtocol.NO_PRIV,
+                fields.priv_protocol,
+                default=data.get(fields.priv_protocol) or PrivProtocol.NO_PRIV,
             ): SelectSelector(
                 SelectSelectorConfig(
                     options=[e.value for e in PrivProtocol],
@@ -206,7 +167,7 @@ def get_v3_schema_write(data: ConfigType) -> Schema:
                 )
             ),
             vol.Optional(
-                ATTR_PRIV_KEY_WRITE, default=data.get(ATTR_PRIV_KEY_WRITE)
+                fields.priv_key, default=data.get(fields.priv_key) or ""
             ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
         }
     )
@@ -272,9 +233,12 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_v3(self, v3_input: ConfigType | None = None) -> FlowResult:
         """Handle the v3 step."""
-        if v3_input is None:
+        errors = v3_errors(v3_input, READ) if v3_input is not None else {}
+        if v3_input is None or errors:
             return self.async_show_form(
-                step_id="v3", data_schema=get_v3_schema(self.data)
+                step_id="v3",
+                data_schema=get_v3_schema({**self.data, **(v3_input or {})}, READ),
+                errors=errors,
             )
 
         self.data.update(v3_input)
@@ -291,9 +255,12 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self, v3_input: ConfigType | None = None
     ) -> FlowResult:
         """Handle the v3 write step."""
-        if v3_input is None:
+        errors = v3_errors(v3_input, WRITE) if v3_input is not None else {}
+        if v3_input is None or errors:
             return self.async_show_form(
-                step_id="v3_write", data_schema=get_v3_schema_write(self.data)
+                step_id="v3_write",
+                data_schema=get_v3_schema({**self.data, **(v3_input or {})}, WRITE),
+                errors=errors,
             )
 
         self.data.update(v3_input)
@@ -380,9 +347,12 @@ class OptionsFlow(OptionsFlowWithReload):
 
     async def async_step_v3(self, v3_input: ConfigType | None = None) -> FlowResult:
         """Handle the v3 step."""
-        if v3_input is None:
+        errors = v3_errors(v3_input, READ) if v3_input is not None else {}
+        if v3_input is None or errors:
             return self.async_show_form(
-                step_id="v3", data_schema=get_v3_schema(self.data)
+                step_id="v3",
+                data_schema=get_v3_schema({**self.data, **(v3_input or {})}, READ),
+                errors=errors,
             )
 
         self.data.update(v3_input)
@@ -401,9 +371,12 @@ class OptionsFlow(OptionsFlowWithReload):
         self, v3_input: ConfigType | None = None
     ) -> FlowResult:
         """Handle the v3 write step."""
-        if v3_input is None:
+        errors = v3_errors(v3_input, WRITE) if v3_input is not None else {}
+        if v3_input is None or errors:
             return self.async_show_form(
-                step_id="v3_write", data_schema=get_v3_schema_write(self.data)
+                step_id="v3_write",
+                data_schema=get_v3_schema({**self.data, **(v3_input or {})}, WRITE),
+                errors=errors,
             )
 
         self.data.update(v3_input)
