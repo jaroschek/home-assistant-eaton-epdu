@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
 import logging
+from collections.abc import Iterable, Mapping
 from typing import Any
 
+import pysnmp.hlapi.v3arch.asyncio as hlapi
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.exceptions import ConfigEntryError
 from pyasn1.type.base import Asn1Type
 from pysnmp.error import PySnmpError
-import pysnmp.hlapi.v3arch.asyncio as hlapi
 from pysnmp.hlapi.v3arch.asyncio import SnmpEngine
 from pysnmp.proto.rfc1902 import Integer, OctetString
 from pysnmp.proto.rfc1905 import EndOfMibView, NoSuchInstance, NoSuchObject
-
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.exceptions import ConfigEntryError
 
 from .const import (
     ATTR_HOST,

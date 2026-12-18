@@ -3,11 +3,11 @@
 from unittest.mock import patch
 
 import pytest
-
-from custom_components.eaton_epdu.config_flow import ConfigFlow, OptionsFlow
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+
+from custom_components.eaton_epdu.config_flow import ConfigFlow, OptionsFlow
 
 HOST = {"host": "192.0.2.1", "port": 161, "version": "1", "version_write": "None"}
 READ = {"community": "public"}

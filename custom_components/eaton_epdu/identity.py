@@ -1,11 +1,12 @@
 """Match devices and legacy entities to individual units of an ePDU chain."""
 
-from collections import Counter, defaultdict
 import re
+from collections import Counter, defaultdict
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN, SNMP_OID_UNITS_SERIAL_NUMBER
 from .coordinator import SnmpCoordinator

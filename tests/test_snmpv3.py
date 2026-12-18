@@ -3,14 +3,14 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
-from custom_components.eaton_epdu import api as api_module
-from custom_components.eaton_epdu.api import AUTH_MAP, PRIV_MAP, SnmpApi
-from custom_components.eaton_epdu.config_flow import ConfigFlow, OptionsFlow
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ConfigEntryError
+
+from custom_components.eaton_epdu import api as api_module
+from custom_components.eaton_epdu.api import AUTH_MAP, PRIV_MAP, SnmpApi
+from custom_components.eaton_epdu.config_flow import ConfigFlow, OptionsFlow
 
 V3 = {
     "username": "user",

@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
 import logging
-
-from pysnmp.error import PySnmpError
+from datetime import timedelta
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from pysnmp.error import PySnmpError
 
 from .api import SnmpApi
 from .const import (

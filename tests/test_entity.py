@@ -3,6 +3,10 @@
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
 from custom_components import eaton_epdu as integration
 from custom_components.eaton_epdu.const import (
@@ -16,9 +20,6 @@ from custom_components.eaton_epdu.sensor import (
     SnmpOutputVAPhiSensorEntity,
 )
 from custom_components.eaton_epdu.switch import SnmpSwitchEntity
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 Registries = tuple[dr.DeviceRegistry, er.EntityRegistry]
 

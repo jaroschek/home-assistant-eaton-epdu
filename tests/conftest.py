@@ -6,15 +6,16 @@ from types import MappingProxyType
 from unittest.mock import MagicMock, patch
 
 import pytest
+from homeassistant.config_entries import ConfigEntries, ConfigEntry, ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.eaton_epdu.const import (
     SNMP_OID_UNITS_DEVICE_NAME,
     SNMP_OID_UNITS_SERIAL_NUMBER,
 )
 from custom_components.eaton_epdu.coordinator import SnmpCoordinator
-from homeassistant.config_entries import ConfigEntries, ConfigEntry, ConfigEntryState
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 
 @pytest.fixture
@@ -64,7 +65,9 @@ def coordinator(hass: HomeAssistant, entry: ConfigEntry) -> SnmpCoordinator:
 
 
 @pytest.fixture
-async def registries(hass: HomeAssistant) -> tuple[dr.DeviceRegistry, er.EntityRegistry]:
+async def registries(
+    hass: HomeAssistant,
+) -> tuple[dr.DeviceRegistry, er.EntityRegistry]:
     """Provide empty device and entity registries in an isolated instance."""
     dr.async_setup(hass)
     await dr.async_load(hass, load_empty=True)

@@ -3,6 +3,9 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from pysnmp.proto.rfc1902 import ObjectName, OctetString
 
 from custom_components.eaton_epdu import api as api_module
@@ -25,8 +28,6 @@ from custom_components.eaton_epdu.sensor import (
     SnmpOutputVAPhiSensorEntity,
 )
 from custom_components.eaton_epdu.switch import SnmpSwitchEntity
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 
 async def test_text_oids() -> None:

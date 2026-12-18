@@ -2,12 +2,14 @@
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
 from pyasn1.type.base import Asn1Type
 from pysnmp.error import PySnmpError
 from pysnmp.hlapi.v3arch.asyncio import CommunityData, SnmpEngine, UsmUserData
 from pysnmp.proto.rfc1902 import Integer, ObjectName, OctetString
 from pysnmp.proto.rfc1905 import EndOfMibView, NoSuchInstance, NoSuchObject
-import pytest
 
 from custom_components.eaton_epdu import api as api_module
 from custom_components.eaton_epdu.api import SnmpApi
@@ -23,8 +25,6 @@ from custom_components.eaton_epdu.const import (
     SNMP_OID_UNITS_OUTLET_COUNT,
 )
 from custom_components.eaton_epdu.coordinator import SnmpCoordinator
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
 
 COLUMNS = ["1.3.6.1.2.1.33.1.3.3.1.2", "1.3.6.1.2.1.33.1.3.3.1.3"]
 

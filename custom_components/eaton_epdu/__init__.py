@@ -1,12 +1,11 @@
 """The Eaton ePDU integration."""
 
-from pysnmp.error import PySnmpError
-
 from homeassistant.components.snmp.util import async_get_snmp_engine
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.device_registry import DeviceEntry
+from pysnmp.error import PySnmpError
 
 from .api import SnmpApi
 from .const import PLATFORMS

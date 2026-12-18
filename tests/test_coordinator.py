@@ -2,8 +2,10 @@
 
 from unittest.mock import MagicMock
 
-from pysnmp.error import PySnmpError
 import pytest
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from pysnmp.error import PySnmpError
 
 from custom_components.eaton_epdu.api import SnmpApi
 from custom_components.eaton_epdu.const import (
@@ -12,8 +14,6 @@ from custom_components.eaton_epdu.const import (
     SNMP_OID_UNITS_OUTLET_COUNT,
 )
 from custom_components.eaton_epdu.coordinator import SnmpCoordinator
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
 
 BASE_REPLIES = [
     {SNMP_OID_UNITS: 1},

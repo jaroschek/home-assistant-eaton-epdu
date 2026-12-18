@@ -2,13 +2,13 @@
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from pysnmp.error import PySnmpError
 import pytest
-
-from custom_components import eaton_epdu as integration
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from pysnmp.error import PySnmpError
+
+from custom_components import eaton_epdu as integration
 
 
 async def test_unresolved_host_retries(hass: HomeAssistant, entry: ConfigEntry) -> None:
