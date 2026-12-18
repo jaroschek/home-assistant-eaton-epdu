@@ -12,10 +12,16 @@ from .api import SnmpApi
 from .const import PLATFORMS
 from .coordinator import SnmpCoordinator
 from .identity import async_unit_identifiers
+from .settings import connection_data, entry_options
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Eaton ePDU from a config entry."""
+    data = connection_data(entry.data)
+    options = entry_options(entry.options)
+    if entry.data != data or entry.options != options:
+        hass.config_entries.async_update_entry(entry, data=data, options=options)
+
     snmp_engine = await async_get_snmp_engine(hass)
     api = SnmpApi(snmp_engine)
     try:
