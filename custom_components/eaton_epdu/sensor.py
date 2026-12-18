@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
-
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -40,7 +38,6 @@ from .coordinator import SnmpCoordinator
 from .entity import SnmpEntity
 
 PARALLEL_UPDATES = 0
-SCAN_INTERVAL = timedelta(seconds=60)
 
 
 async def async_setup_entry(

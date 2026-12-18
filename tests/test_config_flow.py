@@ -3,11 +3,17 @@
 from unittest.mock import patch
 
 import pytest
+import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.eaton_epdu.config_flow import ConfigFlow, OptionsFlow
+from custom_components.eaton_epdu.config_flow import (
+    ConfigFlow,
+    OptionsFlow,
+    get_host_schema_config,
+    get_host_schema_options,
+)
 
 HOST = {"host": "192.0.2.1", "port": 161, "version": "1", "version_write": "None"}
 READ = {"community": "public"}
@@ -21,6 +27,36 @@ V3 = {
 WRITE = {f"{key}_write": value for key, value in V3.items()} | {
     "username_write": "writer"
 }
+
+
+@pytest.mark.parametrize(
+    ("settings", "expected"),
+    [({}, 60), ({"update_interval": 5}, 5), ({"update_interval": 15}, 15)],
+)
+async def test_config_interval(
+    hass: HomeAssistant, settings: dict, expected: int
+) -> None:
+    """Save whole seconds from the setup form, including its default."""
+    flow = ConfigFlow()
+    flow.hass = hass
+    result = await flow.async_step_user()
+    host = {"name": "Rack", "host": "192.0.2.1", "version": "1", **settings}
+    result = await flow.async_step_host(result["data_schema"](host))
+    result = await flow.async_step_v1(result["data_schema"]({"community": "public"}))
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert isinstance(result["data"]["update_interval"], int)
+    assert result["data"]["update_interval"] == expected
+
+
+@pytest.mark.parametrize("seconds", [-1, 0, 4, 5.5, 1e20, "invalid"])
+def test_invalid_interval(seconds: float | str) -> None:
+    """Both forms reject invalid intervals without rounding them."""
+    host = {"host": "192.0.2.1", "version": "1", "update_interval": seconds}
+    with pytest.raises(vol.Invalid) as setup_error:
+        get_host_schema_config({})({"name": "Rack", **host})
+    with pytest.raises(vol.Invalid) as options_error:
+        get_host_schema_options({})(host)
+    assert setup_error.value.path == options_error.value.path == ["update_interval"]
 
 
 async def save_options(

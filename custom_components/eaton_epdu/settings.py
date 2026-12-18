@@ -25,6 +25,8 @@ from .const import (
     ATTR_VERSION_WRITE,
     SNMP_PORT_DEFAULT,
     UPDATE_INTERVAL_DEFAULT,
+    UPDATE_INTERVAL_MAX,
+    UPDATE_INTERVAL_MIN,
     AuthProtocol,
     PrivProtocol,
     SnmpVersion,
@@ -98,11 +100,19 @@ _ENTRY_FIELDS = {
 }
 
 
+def update_interval(data: Mapping[str, Any]) -> int:
+    """Keep valid polling intervals and apply safe defaults to older entries."""
+    seconds = data.get(ATTR_UPDATE_INTERVAL)
+    if not isinstance(seconds, int) or not 0 < seconds <= UPDATE_INTERVAL_MAX:
+        return UPDATE_INTERVAL_DEFAULT
+    return max(UPDATE_INTERVAL_MIN, seconds)
+
+
 def connection_data(data: Mapping[str, Any]) -> dict[str, Any]:
     """Apply defaults and keep only credentials used by each enabled profile."""
     result = dict(data)
     result.setdefault(ATTR_PORT, SNMP_PORT_DEFAULT)
-    result.setdefault(ATTR_UPDATE_INTERVAL, UPDATE_INTERVAL_DEFAULT)
+    result[ATTR_UPDATE_INTERVAL] = update_interval(data)
     result.setdefault(ATTR_ACCURATE_POWER, False)
     for fields in (READ, WRITE):
         version = result.get(fields.version)
