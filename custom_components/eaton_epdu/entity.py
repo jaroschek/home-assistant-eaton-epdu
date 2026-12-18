@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
-    ATTR_HOST,
     DOMAIN,
     MANUFACTURER,
     SNMP_OID_OUTLETS_DESIGNATOR,
@@ -32,6 +31,20 @@ class SnmpEntity(CoordinatorEntity[SnmpCoordinator]):
         """Fetch data from coordinator for current unit."""
         value = self.coordinator.data.get(oid.replace("unit", self._unit))
         return default if value in (None, "") else value
+
+    def get_unit_text(self, oid: str) -> str | None:
+        """Return registry metadata as text without stringifying missing values."""
+        value = self.get_unit_data(oid)
+        return str(value) if value is not None else None
+
+    @property
+    def device_name(self) -> str:
+        """Resolve the unit name independently of the DeviceInfo representation."""
+        return (
+            self.get_unit_text(SNMP_OID_UNITS_DEVICE_NAME)
+            or self.get_unit_text(SNMP_OID_UNITS_PART_NUMBER)
+            or self.coordinator.config_entry.title
+        )
 
     def get_outlet_label(self, index: str) -> str:
         """Return a display label for an outlet.
@@ -62,44 +75,21 @@ class SnmpEntity(CoordinatorEntity[SnmpCoordinator]):
     @property
     def identifier(self) -> str:
         """Return the device identifier."""
-        return str(
-            self.get_unit_data(
-                SNMP_OID_UNITS_SERIAL_NUMBER,
-                self.get_unit_data(
-                    SNMP_OID_UNITS_DEVICE_NAME,
-                    self.get_unit_data(
-                        SNMP_OID_UNITS_PART_NUMBER,
-                        self.get_unit_data(
-                            SNMP_OID_UNITS_PRODUCT_NAME,
-                            f"{self.coordinator.config_entry.data[ATTR_HOST]}_{self._unit}",
-                        ),
-                    ),
-                ),
-            )
-        )
+        return self.coordinator.unit_identifiers[self._unit]
 
     @property
     def device_info(self) -> DeviceInfo:
         """Return the device_info of the device."""
-        model = self.get_unit_data(SNMP_OID_UNITS_PRODUCT_NAME)
-        name = self.get_unit_data(SNMP_OID_UNITS_DEVICE_NAME)
-        if name:
-            model = (
-                " ".join(
-                    str(value)
-                    for value in (self.get_unit_data(SNMP_OID_UNITS_PART_NUMBER), model)
-                    if value not in (None, "")
-                )
-                or None
-            )
-        else:
-            name = self.get_unit_data(SNMP_OID_UNITS_PART_NUMBER)
+        model = self.get_unit_text(SNMP_OID_UNITS_PRODUCT_NAME)
+        if self.get_unit_text(SNMP_OID_UNITS_DEVICE_NAME):
+            part = self.get_unit_text(SNMP_OID_UNITS_PART_NUMBER)
+            model = " ".join(filter(None, (part, model))) or None
 
         return DeviceInfo(
             identifiers={(DOMAIN, self.identifier)},
             manufacturer=MANUFACTURER,
             model=model,
-            name=name,
-            serial_number=self.get_unit_data(SNMP_OID_UNITS_SERIAL_NUMBER),
-            sw_version=self.get_unit_data(SNMP_OID_UNITS_FIRMWARE_VERSION),
+            name=self.device_name,
+            serial_number=self.get_unit_text(SNMP_OID_UNITS_SERIAL_NUMBER),
+            sw_version=self.get_unit_text(SNMP_OID_UNITS_FIRMWARE_VERSION),
         )

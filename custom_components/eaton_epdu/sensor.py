@@ -123,7 +123,7 @@ class SnmpSensorEntity(SnmpEntity, SensorEntity):
         super().__init__(coordinator, unit)
         self._name_oid = self._name_oid.replace("unit", unit).replace("index", index)
         self._value_oid = self._value_oid.replace("unit", unit).replace("index", index)
-        device_name = self.device_info["name"]
+        device_name = self.device_name
         sensor_name = self.get_sensor_name(index)
         self._attr_name = " ".join(
             str(component)
@@ -297,8 +297,8 @@ class SnmpInputVAPhiSensorEntity(SnmpEntity, SensorEntity):
         self._index = index
 
         self._name_oid = self._name_oid.replace("unit", unit).replace("index", index)
-        device_name = self.device_info["name"]
-        sensor_name = self.coordinator.data.get(self._name_oid)
+        device_name = self.device_name
+        sensor_name = self.coordinator.data.get(self._name_oid, index)
         self._attr_name = (
             f"{device_name} {self._name_prefix} {sensor_name} {self._name_suffix}"
         )
@@ -356,7 +356,7 @@ class SnmpOutputVAPhiSensorEntity(SnmpEntity, SensorEntity):
         self._input_index = input_index
 
         self._name_oid = self._name_oid.replace("unit", unit).replace("index", index)
-        device_name = self.device_info["name"]
+        device_name = self.device_name
         outlet_label = self.get_outlet_label(index)
         self._attr_name = f"{device_name} {outlet_label} {self._name_suffix}"
         self._attr_unique_id = f"{DOMAIN}_{self.identifier}_{self._name_oid}_watts2"

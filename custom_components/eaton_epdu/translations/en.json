@@ -6,7 +6,12 @@
     "error": {
       "cannot_connect": "Failed to connect",
       "invalid_auth": "Invalid authentication",
-      "unknown": "Unexpected error"
+      "unknown": "Unexpected error",
+      "username_required": "Enter an SNMPv3 username.",
+      "invalid_protocol": "Select a supported SNMPv3 protocol.",
+      "auth_key_required": "Enter an authentication key for the selected protocol.",
+      "priv_key_required": "Enter a privacy key for the selected protocol.",
+      "privacy_requires_auth": "Select an authentication protocol to enable privacy."
     },
     "step": {
       "host": {
@@ -98,6 +103,13 @@
           "priv_protocol_write": "Priv Protocol"
         }
       }
+    },
+    "error": {
+      "username_required": "Enter an SNMPv3 username.",
+      "invalid_protocol": "Select a supported SNMPv3 protocol.",
+      "auth_key_required": "Enter an authentication key for the selected protocol.",
+      "priv_key_required": "Enter a privacy key for the selected protocol.",
+      "privacy_requires_auth": "Select an authentication protocol to enable privacy."
     }
   }
 }
