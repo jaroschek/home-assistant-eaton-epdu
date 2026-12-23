@@ -1,22 +1,123 @@
 {
   "config": {
+    "abort": {
+      "already_configured": "[%key:common::config_flow::abort::already_configured_device%]"
+    },
+    "error": {
+      "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
+      "invalid_auth": "[%key:common::config_flow::error::invalid_auth%]",
+      "unknown": "[%key:common::config_flow::error::unknown%]",
+      "username_required": "Enter an SNMPv3 username.",
+      "invalid_protocol": "Select a supported SNMPv3 protocol.",
+      "auth_key_required": "Enter an authentication key for the selected protocol.",
+      "priv_key_required": "Enter a privacy key for the selected protocol.",
+      "privacy_requires_auth": "Select an authentication protocol to enable privacy."
+    },
     "step": {
       "host": {
         "data": {
           "name": "[%key:common::config_flow::data::name%]",
           "host": "[%key:common::config_flow::data::host%]",
+          "port": "[%key:common::config_flow::data::port%]",
+          "update_interval": "Update interval",
+          "accurate_power": "Use accurate power entity (VxIxCosPhi)",
+          "version": "SNMP version",
+          "version_write": "SNMP version for write access"
+        },
+        "data_description": {
+          "update_interval": "Enter whole seconds (minimum 5). Shorter intervals increase SNMP traffic.",
+          "version_write": "Select None to use the read credentials for outlet commands."
+        }
+      },
+      "v1": {
+        "title": "SNMPv1",
+        "data": {
+          "community": "Community"
+        }
+      },
+      "v1_write": {
+        "title": "SNMPv1 for write access",
+        "data": {
+          "community_write": "Community"
+        }
+      },
+      "v3": {
+        "title": "SNMPv3",
+        "data": {
           "username": "[%key:common::config_flow::data::username%]",
-          "password": "[%key:common::config_flow::data::password%]"
+          "auth_key": "Authentication key",
+          "auth_protocol": "Authentication protocol",
+          "priv_key": "Privacy key",
+          "priv_protocol": "Privacy protocol"
+        }
+      },
+      "v3_write": {
+        "title": "SNMPv3 for write access",
+        "data": {
+          "username_write": "Username",
+          "auth_key_write": "Authentication key",
+          "auth_protocol_write": "Authentication protocol",
+          "priv_key_write": "Privacy key",
+          "priv_protocol_write": "Privacy protocol"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "host": {
+        "data": {
+          "host": "[%key:common::config_flow::data::host%]",
+          "port": "[%key:common::config_flow::data::port%]",
+          "update_interval": "Update interval",
+          "accurate_power": "Use accurate power entity (VxIxCosPhi)",
+          "version": "SNMP version",
+          "version_write": "SNMP version for write access"
+        },
+        "data_description": {
+          "update_interval": "Enter whole seconds (minimum 5). Shorter intervals increase SNMP traffic.",
+          "version_write": "Select None to use the read credentials for outlet commands."
+        }
+      },
+      "v1": {
+        "title": "SNMPv1",
+        "data": {
+          "community": "Community"
+        }
+      },
+      "v1_write": {
+        "title": "SNMPv1 for write access",
+        "data": {
+          "community_write": "Community"
+        }
+      },
+      "v3": {
+        "title": "SNMPv3",
+        "data": {
+          "username": "[%key:common::config_flow::data::username%]",
+          "auth_key": "Authentication key",
+          "auth_protocol": "Authentication protocol",
+          "priv_key": "Privacy key",
+          "priv_protocol": "Privacy protocol"
+        }
+      },
+      "v3_write": {
+        "title": "SNMPv3 for write access",
+        "data": {
+          "username_write": "Username",
+          "auth_key_write": "Authentication key",
+          "auth_protocol_write": "Authentication protocol",
+          "priv_key_write": "Privacy key",
+          "priv_protocol_write": "Privacy protocol"
         }
       }
     },
     "error": {
-      "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
-      "invalid_auth": "[%key:common::config_flow::error::invalid_auth%]",
-      "unknown": "[%key:common::config_flow::error::unknown%]"
-    },
-    "abort": {
-      "already_configured": "[%key:common::config_flow::abort::already_configured_device%]"
+      "username_required": "Enter an SNMPv3 username.",
+      "invalid_protocol": "Select a supported SNMPv3 protocol.",
+      "auth_key_required": "Enter an authentication key for the selected protocol.",
+      "priv_key_required": "Enter a privacy key for the selected protocol.",
+      "privacy_requires_auth": "Select an authentication protocol to enable privacy."
     }
   }
 }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from enum import StrEnum
 
 from homeassistant.const import Platform
@@ -33,6 +34,8 @@ ATTR_UPDATE_INTERVAL = "update_interval"
 ATTR_ACCURATE_POWER = "accurate_power"
 
 UPDATE_INTERVAL_DEFAULT = 60
+UPDATE_INTERVAL_MIN = 5
+UPDATE_INTERVAL_MAX = timedelta.max // timedelta(seconds=1)
 
 
 class SnmpVersion(StrEnum):
@@ -108,3 +111,18 @@ SNMP_OID_OUTLETS_WATT_HOURS = "1.3.6.1.4.1.534.6.6.7.6.5.1.4.unit.index"
 SNMP_OID_OUTLETS_STATUS = "1.3.6.1.4.1.534.6.6.7.6.6.1.2.unit.index"
 SNMP_OID_OUTLETS_SWITCH_ON = "1.3.6.1.4.1.534.6.6.7.6.6.1.4.unit.index"
 SNMP_OID_OUTLETS_SWITCH_OFF = "1.3.6.1.4.1.534.6.6.7.6.6.1.3.unit.index"
+
+# Identity fields and labels are text even when the device returns only digits.
+SNMP_TEXT_OID_PREFIXES = tuple(
+    oid.partition("unit")[0]
+    for oid in (
+        SNMP_OID_UNITS_PRODUCT_NAME,
+        SNMP_OID_UNITS_PART_NUMBER,
+        SNMP_OID_UNITS_SERIAL_NUMBER,
+        SNMP_OID_UNITS_FIRMWARE_VERSION,
+        SNMP_OID_UNITS_DEVICE_NAME,
+        SNMP_OID_INPUTS_FEED_NAME,
+        SNMP_OID_OUTLETS_NAME,
+        SNMP_OID_OUTLETS_DESIGNATOR,
+    )
+)
