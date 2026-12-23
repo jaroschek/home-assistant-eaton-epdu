@@ -267,10 +267,10 @@ class SnmpApi:
             return str(value) or None
         try:
             return int(value)
-        except ValueError, TypeError:
+        except (ValueError, TypeError):
             try:
                 return float(value)
-            except ValueError, TypeError:
+            except (ValueError, TypeError):
                 return str(value) or None
 
     async def set(
