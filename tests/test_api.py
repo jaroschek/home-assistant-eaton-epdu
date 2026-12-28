@@ -111,6 +111,38 @@ async def test_get_errors(api: SnmpApi, reply: tuple) -> None:
         get_cmd.assert_awaited_once()
 
 
+@pytest.mark.parametrize("version", ["1", "3"])
+async def test_split_large_get(api: SnmpApi, version: str) -> None:
+    """Split only the oversized group and discard partial data on failure."""
+    api._version = version
+    left = (None, 0, 0, [(ObjectName(COLUMNS[0]), Integer(1))])
+    right = (None, 0, 0, [(ObjectName(COLUMNS[1]), Integer(2))])
+    replies = [(None, 1, 0, []), left, right, left, ("Timeout", 0, 0, [])]
+    with patch.object(
+        api_module.hlapi, "get_cmd", AsyncMock(side_effect=replies)
+    ) as get:
+        assert await api.get(iter(COLUMNS)) == {COLUMNS[0]: 1, COLUMNS[1]: 2}
+        with pytest.raises(RuntimeError, match="Timeout"):
+            await api.get(COLUMNS)
+        assert [len(call.args) - 4 for call in get.await_args_list] == [2, 1, 1, 1, 1]
+
+
+@pytest.mark.parametrize(
+    ("oids", "error"),
+    [(COLUMNS, "Timeout"), (COLUMNS[:1], None)],
+)
+async def test_no_split_on_timeout_or_single_oid(
+    api: SnmpApi, oids: list[str], error: str | None
+) -> None:
+    """A timeout or a single oversized value cannot be fixed by splitting."""
+    with patch.object(
+        api_module.hlapi, "get_cmd", AsyncMock(return_value=(error, 1, 0, []))
+    ) as get:
+        with pytest.raises(RuntimeError, match="SNMP error"):
+            await api.get(oids)
+        get.assert_awaited_once()
+
+
 @pytest.mark.parametrize(
     ("rows_per_response", "credential"),
     [
@@ -144,6 +176,7 @@ async def test_bulk_fixed_width(
             {f"{oid}.{index}": index for oid in COLUMNS} for index in range(1, 7)
         ]
         calls = bulk_cmd.await_args_list
+        assert all(call.kwargs["lookupMib"] is False for call in calls)
         assert [len(call.args) - 6 for call in calls] == [2] * len(responses)
         assert [call.args[4] for call in calls] == [0] * len(responses)
         assert [call.args[5] for call in calls] == [
