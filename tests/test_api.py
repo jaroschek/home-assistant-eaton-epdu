@@ -22,6 +22,7 @@ from custom_components.eaton_epdu.const import (
     SNMP_OID_OUTLETS_WATT_HOURS,
     SNMP_OID_OUTLETS_WATTS,
     SNMP_OID_UNITS,
+    SNMP_OID_UNITS_INPUT_COUNT,
     SNMP_OID_UNITS_OUTLET_COUNT,
 )
 from custom_components.eaton_epdu.coordinator import SnmpCoordinator
@@ -111,6 +112,38 @@ async def test_get_errors(api: SnmpApi, reply: tuple) -> None:
         get_cmd.assert_awaited_once()
 
 
+@pytest.mark.parametrize("version", ["1", "3"])
+async def test_split_large_get(api: SnmpApi, version: str) -> None:
+    """Split only the oversized group and discard partial data on failure."""
+    api._version = version
+    left = (None, 0, 0, [(ObjectName(COLUMNS[0]), Integer(1))])
+    right = (None, 0, 0, [(ObjectName(COLUMNS[1]), Integer(2))])
+    replies = [(None, 1, 0, []), left, right, left, ("Timeout", 0, 0, [])]
+    with patch.object(
+        api_module.hlapi, "get_cmd", AsyncMock(side_effect=replies)
+    ) as get:
+        assert await api.get(iter(COLUMNS)) == {COLUMNS[0]: 1, COLUMNS[1]: 2}
+        with pytest.raises(RuntimeError, match="Timeout"):
+            await api.get(COLUMNS)
+        assert [len(call.args) - 4 for call in get.await_args_list] == [2, 1, 1, 1, 1]
+
+
+@pytest.mark.parametrize(
+    ("oids", "error"),
+    [(COLUMNS, "Timeout"), (COLUMNS[:1], None)],
+)
+async def test_no_split_on_timeout_or_single_oid(
+    api: SnmpApi, oids: list[str], error: str | None
+) -> None:
+    """A timeout or a single oversized value cannot be fixed by splitting."""
+    with patch.object(
+        api_module.hlapi, "get_cmd", AsyncMock(return_value=(error, 1, 0, []))
+    ) as get:
+        with pytest.raises(RuntimeError, match="SNMP error"):
+            await api.get(oids)
+        get.assert_awaited_once()
+
+
 @pytest.mark.parametrize(
     ("rows_per_response", "credential"),
     [
@@ -144,6 +177,7 @@ async def test_bulk_fixed_width(
             {f"{oid}.{index}": index for oid in COLUMNS} for index in range(1, 7)
         ]
         calls = bulk_cmd.await_args_list
+        assert all(call.kwargs["lookupMib"] is False for call in calls)
         assert [len(call.args) - 6 for call in calls] == [2] * len(responses)
         assert [call.args[4] for call in calls] == [0] * len(responses)
         assert [call.args[5] for call in calls] == [
@@ -451,11 +485,13 @@ async def test_v1_partial_outlet_table_recovers(
     """An unavailable outlet status must not take all power readings offline."""
     coordinator = SnmpCoordinator(hass, entry, api)
     count_oid = SNMP_OID_UNITS_OUTLET_COUNT.replace("unit", "0")
+    inputs = SNMP_OID_UNITS_INPUT_COUNT.replace("unit", "0")
     watts = SNMP_OID_OUTLETS_WATTS.replace("unit", "0").replace("index", "1")
     status = SNMP_OID_OUTLETS_STATUS.replace("unit", "0").replace("index", "1")
+    unit = [(ObjectName(SNMP_OID_UNITS), OctetString("0"))]
+    counts = [(ObjectName(inputs), Integer(0)), (ObjectName(count_oid), Integer(1))]
     scalars = [
-        (None, 0, 0, [(ObjectName(SNMP_OID_UNITS), OctetString("0"))]),
-        (None, 0, 0, [(ObjectName(count_oid), Integer(1))]),
+        (None, 0, 0, values) for values in (unit, counts, unit + counts, unit + counts)
     ]
     row = [
         (ObjectName(oid.replace("unit", "0").replace("index", "1")), Integer(1))
@@ -469,10 +505,17 @@ async def test_v1_partial_outlet_table_recovers(
             SNMP_OID_OUTLETS_STATUS,
         )
     ]
-    complete = (None, 0, 0, row)
-    replies = [complete, (None, 2, 7, ()), (None, 0, 0, row[:-1]), complete]
+    # Only the initial poll includes the two label columns.
+    replies = [
+        (None, 0, 0, row),
+        (None, 2, 5, ()),
+        (None, 0, 0, row[2:-1]),
+        (None, 0, 0, row[2:]),
+    ]
     with (
-        patch.object(api_module.hlapi, "get_cmd", AsyncMock(side_effect=scalars * 3)),
+        patch.object(
+            api_module.hlapi, "get_cmd", AsyncMock(side_effect=scalars)
+        ) as get,
         patch.object(
             api_module.hlapi, "bulk_cmd", AsyncMock(side_effect=replies)
         ) as bulk,
@@ -482,4 +525,6 @@ async def test_v1_partial_outlet_table_recovers(
             assert coordinator.last_update_success
             assert coordinator.data[watts] == 1
             assert coordinator.data.get(status) == value
-        assert [len(call.args) - 6 for call in bulk.await_args_list] == [7, 7, 6, 7]
+        assert [len(call.args) - 6 for call in bulk.await_args_list] == [7, 5, 4, 5]
+        assert [len(call.args) - 4 for call in get.await_args_list] == [1, 7, 3, 3]
+        assert all(call.kwargs["lookupMib"] is False for call in get.await_args_list)

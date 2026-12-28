@@ -18,8 +18,8 @@ from pysnmp.proto.rfc1905 import EndOfMibView, NoSuchInstance, NoSuchObject
 from .const import (
     ATTR_HOST,
     ATTR_PORT,
+    SNMP_METADATA_OID_PREFIXES,
     SNMP_PORT_DEFAULT,
-    SNMP_TEXT_OID_PREFIXES,
     AuthProtocol,
     PrivProtocol,
     SnmpVersion,
@@ -64,6 +64,7 @@ class SnmpApi:
     def __init__(self, snmp_engine: SnmpEngine) -> None:
         """Init the SnmpApi."""
         self._snmp_engine = snmp_engine
+        self._split_gets: set[tuple[str, ...]] = set()
 
     @staticmethod
     def _profile(
@@ -99,6 +100,7 @@ class SnmpApi:
 
     async def setup(self, entry: ConfigEntry) -> None:
         """Validate both credential sets before resolving the transport target."""
+        self._split_gets.clear()
         data = entry.data
         self._credentials = self._profile(data, READ)
         self._version = data[READ.version]
@@ -119,9 +121,17 @@ class SnmpApi:
         return [hlapi.ObjectType(hlapi.ObjectIdentity(oid.rstrip("."))) for oid in oids]
 
     async def get(self, oids: Iterable[str]) -> dict[str, int | float | str]:
-        """Get data for the given OIDs."""
-        remaining_oids = list(oids)
+        """Read numeric OIDs without resolving response labels in PySNMP."""
+        requested = tuple(oids)
+        remaining_oids = list(requested)
         while remaining_oids:
+            if requested in self._split_gets:
+                # Remember an agent's tooBig response for this exact group only.
+                # Both reads must succeed before the coordinator sees any data.
+                middle = len(requested) // 2
+                left = await self.get(requested[:middle])
+                right = await self.get(requested[middle:])
+                return left | right
             _LOGGER.debug("Get OID(s) %s", remaining_oids)
             (
                 error_indication,
@@ -134,7 +144,12 @@ class SnmpApi:
                 self._target,
                 hlapi.ContextData(),
                 *self.construct_object_types(remaining_oids),
+                lookupMib=False,
             )
+
+            if not error_indication and error_status == 1 and len(remaining_oids) > 1:
+                self._split_gets.add(requested)
+                continue
 
             if (
                 not error_indication
@@ -169,7 +184,7 @@ class SnmpApi:
         count: int,
         start_from: int = 1,
     ) -> list[dict[str, int | float | str]]:
-        """Get the requested number of rows from SNMP table columns."""
+        """Read table columns by numeric OID, without resolving response labels."""
         roots = [oid.rstrip(".") for oid in oids]
         _LOGGER.debug("Get %s bulk OID(s) %s", count, roots)
         if count <= 0 or not roots:
@@ -197,6 +212,7 @@ class SnmpApi:
                 0,
                 min(4, remaining),
                 *var_binds,
+                lookupMib=False,
             )
 
             if (
@@ -263,7 +279,7 @@ class SnmpApi:
         """Cast an SNMP value, treating missing readings as unknown."""
         if isinstance(value, SNMP_EXCEPTION_TYPES):
             return None
-        if oid.startswith(SNMP_TEXT_OID_PREFIXES):
+        if oid.startswith(SNMP_METADATA_OID_PREFIXES):
             return str(value) or None
         try:
             return int(value)
