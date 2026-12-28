@@ -22,6 +22,7 @@ from custom_components.eaton_epdu.const import (
     SNMP_OID_OUTLETS_WATT_HOURS,
     SNMP_OID_OUTLETS_WATTS,
     SNMP_OID_UNITS,
+    SNMP_OID_UNITS_INPUT_COUNT,
     SNMP_OID_UNITS_OUTLET_COUNT,
 )
 from custom_components.eaton_epdu.coordinator import SnmpCoordinator
@@ -484,11 +485,13 @@ async def test_v1_partial_outlet_table_recovers(
     """An unavailable outlet status must not take all power readings offline."""
     coordinator = SnmpCoordinator(hass, entry, api)
     count_oid = SNMP_OID_UNITS_OUTLET_COUNT.replace("unit", "0")
+    inputs = SNMP_OID_UNITS_INPUT_COUNT.replace("unit", "0")
     watts = SNMP_OID_OUTLETS_WATTS.replace("unit", "0").replace("index", "1")
     status = SNMP_OID_OUTLETS_STATUS.replace("unit", "0").replace("index", "1")
+    unit = [(ObjectName(SNMP_OID_UNITS), OctetString("0"))]
+    counts = [(ObjectName(inputs), Integer(0)), (ObjectName(count_oid), Integer(1))]
     scalars = [
-        (None, 0, 0, [(ObjectName(SNMP_OID_UNITS), OctetString("0"))]),
-        (None, 0, 0, [(ObjectName(count_oid), Integer(1))]),
+        (None, 0, 0, values) for values in (unit, counts, unit + counts, unit + counts)
     ]
     row = [
         (ObjectName(oid.replace("unit", "0").replace("index", "1")), Integer(1))
@@ -502,10 +505,17 @@ async def test_v1_partial_outlet_table_recovers(
             SNMP_OID_OUTLETS_STATUS,
         )
     ]
-    complete = (None, 0, 0, row)
-    replies = [complete, (None, 2, 7, ()), (None, 0, 0, row[:-1]), complete]
+    # Only the initial poll includes the two label columns.
+    replies = [
+        (None, 0, 0, row),
+        (None, 2, 5, ()),
+        (None, 0, 0, row[2:-1]),
+        (None, 0, 0, row[2:]),
+    ]
     with (
-        patch.object(api_module.hlapi, "get_cmd", AsyncMock(side_effect=scalars * 3)),
+        patch.object(
+            api_module.hlapi, "get_cmd", AsyncMock(side_effect=scalars)
+        ) as get,
         patch.object(
             api_module.hlapi, "bulk_cmd", AsyncMock(side_effect=replies)
         ) as bulk,
@@ -515,4 +525,6 @@ async def test_v1_partial_outlet_table_recovers(
             assert coordinator.last_update_success
             assert coordinator.data[watts] == 1
             assert coordinator.data.get(status) == value
-        assert [len(call.args) - 6 for call in bulk.await_args_list] == [7, 7, 6, 7]
+        assert [len(call.args) - 6 for call in bulk.await_args_list] == [7, 5, 4, 5]
+        assert [len(call.args) - 4 for call in get.await_args_list] == [1, 7, 3, 3]
+        assert all(call.kwargs["lookupMib"] is False for call in get.await_args_list)

@@ -18,8 +18,8 @@ from pysnmp.proto.rfc1905 import EndOfMibView, NoSuchInstance, NoSuchObject
 from .const import (
     ATTR_HOST,
     ATTR_PORT,
+    SNMP_METADATA_OID_PREFIXES,
     SNMP_PORT_DEFAULT,
-    SNMP_TEXT_OID_PREFIXES,
     AuthProtocol,
     PrivProtocol,
     SnmpVersion,
@@ -279,7 +279,7 @@ class SnmpApi:
         """Cast an SNMP value, treating missing readings as unknown."""
         if isinstance(value, SNMP_EXCEPTION_TYPES):
             return None
-        if oid.startswith(SNMP_TEXT_OID_PREFIXES):
+        if oid.startswith(SNMP_METADATA_OID_PREFIXES):
             return str(value) or None
         try:
             return int(value)

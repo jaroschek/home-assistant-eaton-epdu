@@ -23,6 +23,11 @@ Shorter intervals increase SNMP traffic, especially on daisy chains.
 Existing intervals of 1 to 4 seconds are raised to 5 seconds. An old value of 0 resets
 to 60 seconds. To disable automatic polling, use the entry's system options in Home Assistant.
 
+Every poll reads the unit list, input and outlet counts, measurements and switch states.
+The integration reuses device details and port labels for up to 10 minutes per connection.
+It reads them again when the unit list or port counts change, after a failed poll or
+when you reload the integration. Reload after renaming outlets to update entity names.
+
 ## Accurate power monitoring
 
 While the Eaton ePDU is capable of measuring power accurately, they made a huge messup and report power as an integer. This means the reporting will always be inaccurate by one watt which is especially annoying at lower power levels.
