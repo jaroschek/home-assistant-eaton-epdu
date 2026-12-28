@@ -28,6 +28,13 @@ The integration reuses device details and port labels for up to 10 minutes per c
 It reads them again when the unit list or port counts change, after a failed poll or
 when you reload the integration. Reload after renaming outlets to update entity names.
 
+## Outlet switches
+
+If an outlet on a known unit first reports a valid switch status after setup, Home
+Assistant adds the switch automatically. Pending commands show their target state.
+An unrecognized status shows as `unknown`. A missing status or failed poll makes the
+switch `unavailable` until the device reports its status again.
+
 ## Accurate power monitoring
 
 While the Eaton ePDU is capable of measuring power accurately, they made a huge messup and report power as an integer. This means the reporting will always be inaccurate by one watt which is especially annoying at lower power levels.
